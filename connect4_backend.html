@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Connect 4</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#ffe3b8;--bg2:#ff9f8a;--ink:#2b2140;--pill:#ffffffb8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#2a1f6b;--bg2:#0c0a22;--ink:#f6f1ff;--pill:#ffffff1f}}
+:root[data-theme="dark"]{--bg1:#2a1f6b;--bg2:#0c0a22;--ink:#f6f1ff;--pill:#ffffff1f}
+html,body{height:100%;margin:0}
+body{position:relative;font-family:'Lilita One','Fredoka','Trebuchet MS',system-ui,sans-serif;color:var(--ink);background:radial-gradient(circle at 50% 25%,var(--bg1),var(--bg2));overflow:hidden;user-select:none}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
+#game{display:none}
+.bg{position:fixed;top:-70px;border-radius:50%;opacity:.16;animation:bgf linear infinite;background:#e63946}
+.bg.k{background:#2b2d42}
+@keyframes bgf{to{transform:translateY(120vh) rotate(360deg)}}
+/* mascots */
+.stage{position:relative;width:min(88vw,280px);height:150px;z-index:1}
+.W{position:absolute;bottom:0;width:50%}
+.L{left:0;animation:L 5s infinite}.R{right:0;animation:R 5s infinite}
+.R .ch{transform:scaleX(-1)}
+@keyframes L{0%{transform:translateX(-65vw)}22%{transform:translateX(6px) rotate(14deg)}28%{transform:translateX(-30px) rotate(-14deg)}36%,60%{transform:translateX(-16px) rotate(-6deg);animation-timing-function:ease-in}86%,100%{transform:translate(-50px,115vh) rotate(-240deg)}}
+@keyframes R{0%{transform:translateX(65vw)}22%{transform:translateX(-6px) rotate(-14deg)}28%{transform:translateX(30px) rotate(14deg)}36%,60%{transform:translateX(16px) rotate(6deg);animation-timing-function:ease-in}86%,100%{transform:translate(50px,115vh) rotate(240deg)}}
+.ch{width:100%;overflow:visible;display:block}
+.ch.r{--pc:#e63946;--pd:#9d1220;--br:#3b0a10}.ch.k{--pc:#2b2d42;--pd:#0e0f1a;--br:#fff}
+.ch path{fill:none;stroke:var(--pd);stroke-width:9;stroke-linecap:round}
+.ch path.br{stroke:var(--br);stroke-width:4}
+.ch .bd{fill:var(--pc);stroke:var(--pd);stroke-width:4}.ch .w{fill:#fff}.ch .sh{fill:#fff;opacity:.25}
+.ch .al circle,.ch .ar circle,.ch .ft ellipse{fill:var(--pd)}
+.al{transform-origin:22px 74px;animation:swl .3s ease-in-out infinite alternate}
+.ar{transform-origin:98px 74px;animation:swr .3s ease-in-out infinite alternate}
+@keyframes swl{from{transform:rotate(25deg)}to{transform:rotate(-45deg)}}
+@keyframes swr{from{transform:rotate(-25deg)}to{transform:rotate(45deg)}}
+.ft{animation:run .15s linear infinite alternate}@keyframes run{to{transform:translateY(-5px)}}
+.spark{position:absolute;left:50%;top:38%;width:130px;margin:-65px 0 0 -65px;animation:spk 5s infinite;z-index:2}
+@keyframes spk{0%,21%{transform:scale(0) rotate(0)}26%{transform:scale(1.2) rotate(18deg)}38%,100%{transform:scale(0) rotate(40deg)}}
+h1{margin:6px 0 0;font-size:clamp(44px,13vw,84px);font-weight:400;letter-spacing:2px;line-height:1;text-shadow:0 5px 0 rgba(0,0,0,.18);z-index:1}
+h1 span{display:inline-block;background:#e63946;color:#fff;border-radius:50%;width:1.15em;height:1.15em;line-height:1.2em;text-align:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.25);margin-left:4px}
+.tag{margin:0 0 8px;font-size:20px;opacity:.75;z-index:1}
+.menu{display:flex;flex-direction:column;gap:14px;width:min(86vw,320px);z-index:1;transition:opacity .4s,transform .6s}
+.btn{font:inherit;font-size:22px;color:#fff;border:0;border-radius:20px;padding:16px 20px;cursor:pointer;box-shadow:0 7px 0 var(--sh);transition:transform .1s,box-shadow .1s;background:var(--bg)}
+.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(6px);box-shadow:0 1px 0 var(--sh)}
+.btn:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
+.btn.red{--bg:#e63946;--sh:#9d1220}.btn.dark{--bg:#3a3d5c;--sh:#14152a}.btn.pale{--bg:#2563eb;--sh:#14388f;font-size:18px;padding:10px 16px}
+#home.leaving .L{animation:fl .9s ease-in forwards}#home.leaving .R{animation:fr .9s ease-in forwards}
+#home.leaving .spark{animation:none;transform:scale(0)}
+#home.leaving .menu{opacity:0;transform:translateY(70vh)}
+@keyframes fl{to{transform:translate(-50px,115vh) rotate(-240deg)}}@keyframes fr{to{transform:translate(50px,115vh) rotate(240deg)}}
+/* game */
+#game{--s:min(12.5vw,68px,calc((100svh - 250px)/6.4))}
+.bar{display:flex;align-items:center;gap:10px;z-index:1}
+.pill{background:var(--pill);border-radius:99px;padding:8px 18px;font-size:20px;display:flex;align-items:center;gap:10px;min-width:150px;justify-content:center;backdrop-filter:blur(6px)}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--pc);box-shadow:inset 0 -3px 0 var(--pd)}
+#scene{perspective:1100px;padding:34px 24px 20px}
+#board{position:relative;width:calc(var(--s)*7);height:calc(var(--s)*6);transform-style:preserve-3d;transform:rotateX(var(--rx,10deg)) rotateY(var(--ry,0deg));transition:transform .15s}
+.back,.front{position:absolute;left:-12px;top:-12px;border:12px solid;border-radius:24px;width:calc(var(--s)*7);height:calc(var(--s)*6)}
+.back{background:#173a9c;border-color:#173a9c;transform:translateZ(-14px)}
+.front{display:grid;grid-template:repeat(6,1fr)/repeat(7,1fr);background:none;border-color:#2563eb;transform:translateZ(14px);pointer-events:none;box-shadow:0 30px 40px -10px rgba(0,0,0,.45)}
+.front i{background:radial-gradient(circle,transparent 0 40%,#173a9c 41% 44%,#2563eb 46%)}
+#pieces{position:absolute;inset:0}
+.p{position:absolute;border-radius:50%;width:calc(var(--s)*.84);height:calc(var(--s)*.84);background:radial-gradient(circle at 35% 30%,var(--ph),var(--pc) 55%,var(--pd));box-shadow:inset 0 0 0 calc(var(--s)*.07) rgba(0,0,0,.2),inset 0 0 0 calc(var(--s)*.13) rgba(255,255,255,.1)}
+.p.r{--ph:#ff8b94;--pc:#e63946;--pd:#9d1220}.p.k{--ph:#6b6f8f;--pc:#2b2d42;--pd:#0e0f1a}
+.p::before{content:"";position:absolute;left:28%;top:34%;width:12%;height:16%;border-radius:50%;background:#fff;box-shadow:calc(var(--s)*.24) 0 #fff}
+.p::after{content:"";position:absolute;left:37%;top:56%;width:26%;height:12%;border-bottom:3px solid #fff;border-radius:0 0 50% 50%}
+.p.win{animation:pulse .6s infinite alternate;z-index:5}
+@keyframes pulse{to{transform:scale(1.13);filter:brightness(1.35)}}
+#ghost{top:calc(var(--s)*-.92);transform:translateZ(24px);opacity:.9;pointer-events:none;visibility:hidden}
+#cols{position:absolute;left:0;top:calc(var(--s)*-1.2);width:100%;height:calc(var(--s)*7.2);display:flex;transform:translateZ(30px)}
+#cols b{flex:1;cursor:pointer}
+.modal{position:fixed;inset:0;background:rgba(10,8,30,.55);display:none;align-items:center;justify-content:center;z-index:9}
+.modal.on{display:flex}
+.card{background:var(--bg1);color:var(--ink);border-radius:28px;padding:26px 34px;text-align:center;display:flex;flex-direction:column;gap:14px;font-size:38px;animation:pop .5s cubic-bezier(.2,1.5,.4,1)}
+.card .btn{font-size:20px}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+@media (prefers-reduced-motion:reduce){.W,.spark,.bg,.al,.ar,.ft{animation-duration:20s}}
+
+/* Optional AI settings overlay; original layout is unchanged. */
+.ai-panel{width:min(290px,calc(100vw - 28px));box-sizing:border-box;padding:18px;border-radius:22px;background:var(--bg1);backdrop-filter:blur(8px);font-family:system-ui,sans-serif;font-size:14px;box-shadow:0 8px 24px #0002}
+.ai-panel h2{font-family:'Lilita One',system-ui,sans-serif;font-size:24px;margin:0 0 12px;font-weight:400}
+.ai-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+.ai-controls label{font-weight:600}
+.ai-controls select{width:100%;font:inherit;border:1px solid #8888;border-radius:9px;padding:7px;background:var(--bg1);color:var(--ink)}
+.ai-controls input{justify-self:end;width:18px;height:18px;accent-color:#2563eb}
+.ai-note{font-size:12px;line-height:1.4;opacity:.8;margin:10px 0}
+.ai-results{border-top:1px solid #8885;padding-top:12px;margin-top:12px}
+.ai-results h3{font-size:15px;margin:0 0 8px}
+.ai-results dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:0;font-size:13px}
+.ai-results dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+#searchState{font-size:12px;line-height:1.35;min-height:17px;margin:9px 0 0}
+#aiSettings{position:absolute;right:14px;bottom:14px;z-index:8;font-family:system-ui,sans-serif;max-width:calc(100% - 28px)}
+#aiSettings>summary{list-style:none;cursor:pointer;display:table;margin-left:auto;border-radius:16px;background:#2563eb;color:white;padding:10px 15px;font:inherit;font-weight:700;box-shadow:0 4px 0 #14388f}
+#aiSettings>summary::-webkit-details-marker{display:none}
+#aiSettings>summary:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+#aiSettings .ai-panel{margin-top:10px;max-height:calc(100svh - 90px);overflow:auto;box-shadow:0 8px 30px #0005}
+#aiSettings[open]>summary{margin-bottom:4px}
+/* Match controls and scores are overlays; board geometry is unchanged. */
+#pauseBtn[aria-pressed="true"]{--bg:#15803d;--sh:#14532d}
+#pauseBtn:disabled{opacity:.45;cursor:default;transform:none}
+#matchScores{position:absolute;left:14px;bottom:14px;z-index:7;font-family:system-ui,sans-serif;max-width:calc(100% - 28px)}
+#matchScores>summary{list-style:none;cursor:pointer;display:table;border-radius:16px;background:#2563eb;color:white;padding:10px 15px;font-weight:700;box-shadow:0 4px 0 #14388f}
+#matchScores>summary::-webkit-details-marker{display:none}
+#matchScores .ai-panel{margin-top:10px;width:min(255px,calc(100vw - 28px))}
+.score-table{width:100%;border-collapse:collapse;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.score-table th,.score-table td{padding:7px 3px;border-bottom:1px solid #8884}
+.score-table th:first-child{text-align:left}
+.score-red{color:#ff737f}.score-black{color:var(--ink)}
+.score-summary{display:flex;justify-content:space-between;margin-top:12px;font-size:13px}
+#resetScores{width:100%;margin-top:12px;font-size:14px;padding:8px}
+#roundSummary{font:600 15px/1.5 system-ui,sans-serif;white-space:pre-line}
+@media(max-width:700px){.bar{flex-wrap:wrap;justify-content:center}.bar .btn{font-size:14px;padding:8px 11px}.bar .pill{font-size:16px;min-width:100px}#matchScores,#aiSettings{bottom:8px}#matchScores{left:8px}#aiSettings{right:8px}}
+</style></head><body>
+<section id="home" class="screen">
+  <div class="stage"><div class="W L"></div><div class="W R"></div>
+    <svg class="spark" viewBox="-50 -50 100 100"><polygon points="0,-48 10,-14 46,-20 18,4 38,38 0,18 -38,38 -18,4 -46,-20 -10,-14" fill="#ffd23f" stroke="#ff7b00" stroke-width="3"/><text y="8" text-anchor="middle" font-size="22" font-family="Lilita One,sans-serif" fill="#c1121f">POW!</text></svg></div>
+  <h1>CONNECT <span>4</span></h1>
+  <p class="tag">Drop. Stack. Win.</p>
+  <div class="menu">
+    <button class="btn red" data-m="ai">Player vs AI</button>
+    <button class="btn dark" data-m="aiai">AI vs AI</button>
+  </div>
+</section>
+<section id="game" class="screen">
+  <div class="bar"><button class="btn pale" id="menuBtn">Menu</button><div class="pill"><span class="dot" id="dot"></span><span id="status"></span></div><button class="btn pale" id="again">Restart</button><button class="btn pale" id="pauseBtn" aria-pressed="false">⏸ Pause</button></div>
+  <div id="scene"><div id="board">
+    <div class="back"></div><div id="pieces"></div>
+    <div class="p r" id="ghost"></div>
+    <div class="front" id="front"></div><div id="cols"></div>
+  </div></div>
+  <details id="matchScores" open>
+    <summary>🏆 Scoreboard</summary>
+    <aside class="ai-panel" aria-label="Match scoreboard">
+      <h2>Match Score</h2>
+      <p class="ai-note" id="scoreMode"></p>
+      <table class="score-table">
+        <thead><tr><th>Player</th><th>Wins</th><th>Losses</th><th>Points</th></tr></thead>
+        <tbody>
+          <tr><th class="score-red" scope="row">Red</th><td id="redWins">0</td><td id="redLosses">0</td><td id="redPoints">0</td></tr>
+          <tr><th class="score-black" scope="row">Black</th><td id="blackWins">0</td><td id="blackLosses">0</td><td id="blackPoints">0</td></tr>
+        </tbody>
+      </table>
+      <div class="score-summary"><span>Draws: <strong id="drawCount">0</strong></span><span>Games: <strong id="gameCount">0</strong></span></div>
+      <p class="ai-note">Win +1 · Loss −1 · Draw 0<br>Match points are separate from AI evaluation scores.</p>
+      <button class="btn pale" id="resetScores">Reset scores</button>
+    </aside>
+  </details>
+  <details id="aiSettings">
+    <summary>⚙ AI Settings</summary>
+  <aside class="ai-panel" aria-label="AI configuration">
+    <h2>AI Settings</h2>
+    <div class="ai-controls">
+      <label for="aiDifficulty">Difficulty</label>
+      <select id="aiDifficulty">
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+        <option value="expert" selected>Expert</option>
+        <option value="custom">Custom</option>
+      </select>
+      <label for="aiDepth">Search depth</label>
+      <select id="aiDepth">
+        <option>1</option><option>2</option><option>3</option><option>4</option>
+        <option>5</option><option>6</option><option>7</option><option selected>8</option>
+      </select>
+      <label for="aiPruning">Alpha-Beta pruning</label>
+      <select id="aiPruning"><option value="true" selected>On</option><option value="false">Off</option></select>
+      <label for="aiHeuristic">Heuristic</label>
+      <select id="aiHeuristic"><option value="A">A</option><option value="B" selected>B</option></select>
+      <label for="aiAdaptive">Adaptive depth</label>
+      <input type="checkbox" id="aiAdaptive" checked>
+    </div>
+    <p class="ai-note" id="aiHint">Settings apply to the next AI move. A: window scoring. B: windows, centre and threats.</p>
+    <div class="ai-results">
+      <h3>Last AI Search</h3>
+      <dl>
+        <dt>Configured depth</dt><dd id="statConfigured">—</dd>
+        <dt>Completed depth</dt><dd id="statDepth">—</dd>
+        <dt>Pruning</dt><dd id="statPruning">—</dd>
+        <dt>Heuristic</dt><dd id="statHeuristic">—</dd>
+        <dt>Nodes visited</dt><dd id="statNodes">—</dd>
+        <dt>Branches pruned</dt><dd id="statBranches">—</dd>
+        <dt>Evaluation score</dt><dd id="statScore">—</dd>
+        <dt>Search time</dt><dd id="statTime">—</dd>
+        <dt>Selected column</dt><dd id="statColumn">—</dd>
+      </dl>
+      <p id="searchState" role="status">Waiting for the AI…</p>
+    </div>
+  </aside>
+  </details>
+</section>
+<div class="modal" id="modal"><div class="card"><div id="msg"></div><div id="roundSummary"></div><button class="btn red" id="playAgain">Play again</button><button class="btn dark" id="toMenu">Menu</button></div></div>
+<script>
+const $=s=>document.querySelector(s),R=6,C=7,AI_DEPTH=5,ORDER=[3,2,4,1,5,0,6],D=[[0,1],[1,0],[1,1],[1,-1]];
+const ch=k=>`<svg viewBox="0 0 120 134" class="ch ${k}"><g class="ft"><ellipse cx="44" cy="126" rx="15" ry="6"/><ellipse cx="76" cy="126" rx="15" ry="6"/></g><g class="al"><path d="M22 74Q6 70 4 52"/><circle cx="4" cy="50" r="8"/></g><g class="ar"><path d="M98 74Q114 70 116 52"/><circle cx="116" cy="50" r="8"/></g><circle class="bd" cx="60" cy="68" r="46"/><ellipse class="sh" cx="42" cy="42" rx="14" ry="8"/><circle class="w" cx="45" cy="64" r="9"/><circle class="w" cx="75" cy="64" r="9"/><circle cx="47" cy="66" r="4.5"/><circle cx="73" cy="66" r="4.5"/><path class="br" d="M33 50L53 57M87 50L67 57"/><path class="br" d="M47 88Q60 78 73 88"/></svg>`;
+$('.L').innerHTML=ch('r');$('.R').innerHTML=ch('k');
+for(let i=0;i<14;i++){const d=document.createElement('i'),z=22+Math.random()*34;d.className='bg '+(i%2?'k':'');Object.assign(d.style,{left:Math.random()*100+'%',width:z+'px',height:z+'px',animationDuration:8+Math.random()*9+'s',animationDelay:-Math.random()*16+'s'});document.body.prepend(d)}
+$('#front').innerHTML='<i></i>'.repeat(42);
+$('#cols').innerHTML=Array.from({length:C},(_,c)=>`<b data-c="${c}"></b>`).join('');
+
+/* ===== AI HOOK: board[row][col], row 0 = top, 0 empty / 1 red / 2 black (same as your notebook).
+   Replace aiMove with a call to your Python backend if you want, e.g.
+   const r=await fetch('/api/move',{method:'POST',body:JSON.stringify({board:b,player:p})});return (await r.json()).col; */
+const low=(b,c)=>{for(let r=R-1;r>=0;r--)if(!b[r][c])return r;return -1};
+function winAt(b,r,c,p){for(const[dr,dc]of D){const cells=[[r,c]];for(const s of[1,-1]){let y=r+dr*s,x=c+dc*s;while(y>=0&&y<R&&x>=0&&x<C&&b[y][x]===p){cells.push([y,x]);y+=dr*s;x+=dc*s}}if(cells.length>=4)return cells}return null}
+function score(b,p){let s=0,q=3-p;for(let r=0;r<R;r++){if(b[r][3]===p)s+=3;for(let c=0;c<C;c++)for(const[dr,dc]of D){const er=r+3*dr,ec=c+3*dc;if(er>=R||ec<0||ec>=C)continue;let m=0,o=0;for(let i=0;i<4;i++){const v=b[r+i*dr][c+i*dc];v===p?m++:v===q&&o++}if(!o){if(m===3)s+=5;else if(m===2)s+=2}else if(!m&&o===3)s-=4}}return s}
+function nm(b,d,al,be,p){const mv=ORDER.filter(c=>!b[0][c]);if(!mv.length)return 0;if(!d)return score(b,p)-score(b,3-p);let best=-1e9;for(const c of mv){const r=low(b,c);b[r][c]=p;const v=winAt(b,r,c,p)?1e6+d:-nm(b,d-1,-be,-al,3-p);b[r][c]=0;if(v>best)best=v;if(best>al)al=best;if(al>=be)break}return best}
+const statIds=['statConfigured','statDepth','statPruning','statHeuristic','statNodes','statBranches','statScore','statTime','statColumn'];
+function resetStats(){statIds.forEach(id=>$('#'+id).textContent='—');$('#searchState').textContent='Waiting for the AI…'}
+function updateHint(){
+ const pruning=$('#aiPruning').value==='true';
+ $('#aiAdaptive').disabled=!pruning;
+ const note='Settings apply to the next AI move. A: window scoring. B: windows, centre and threats.';
+ $('#aiHint').textContent=note+(!pruning?' Plain Minimax may be slow at high depths; adaptive depth is disabled.':$('#aiAdaptive').checked?' Adaptive mode may search deeper than the selected depth.':' Fixed-depth mode.');
+}
+// Difficulty presets configure the existing controls used by the real Python AI.
+const difficultyPresets={
+ easy:{depth:2,heuristic:'A',adaptive:false},
+ medium:{depth:4,heuristic:'A',adaptive:false},
+ hard:{depth:6,heuristic:'B',adaptive:false},
+ expert:{depth:8,heuristic:'B',adaptive:true}
+};
+function applyDifficulty(){
+ const preset=difficultyPresets[$('#aiDifficulty').value];
+ if(preset){
+  $('#aiDepth').value=String(preset.depth);
+  $('#aiPruning').value='true';
+  $('#aiHeuristic').value=preset.heuristic;
+  $('#aiAdaptive').checked=preset.adaptive;
+ }
+ updateHint();
+}
+$('#aiDifficulty').addEventListener('change',applyDifficulty);
+['aiDepth','aiPruning','aiHeuristic','aiAdaptive'].forEach(id=>$('#'+id).addEventListener('change',()=>{
+ $('#aiDifficulty').value='custom';
+ updateHint();
+}));
+applyDifficulty();
+async function aiMove(b,p){
+ const config={depth:Number($('#aiDepth').value),heuristic:$('#aiHeuristic').value,alpha_beta:$('#aiPruning').value==='true',adaptive:$('#aiAdaptive').checked&&!$('#aiAdaptive').disabled};
+ const r=await fetch('/api/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:b,player:p,config})});
+ if(!r.ok)throw new Error('AI server returned '+r.status);
+ return await r.json();
+}
+function showStats(result){
+ const c=result.config,s=result.stats;
+ $('#statConfigured').textContent=c.depth;
+ $('#statDepth').textContent=s.depth;
+ $('#statPruning').textContent=c.alpha_beta?'On':'Off';
+ $('#statHeuristic').textContent=c.heuristic;
+ $('#statNodes').textContent=s.nodes.toLocaleString();
+ $('#statBranches').textContent=s.pruned_branches.toLocaleString();
+ $('#statScore').textContent=s.score;
+ $('#statTime').textContent=s.time_s.toFixed(3)+' s';
+ $('#statColumn').textContent=result.col+1;
+ $('#searchState').textContent=(mode==='aiai'?(turn===1?'Red AI':'Black AI'):'AI')+' — search complete.';
+}
+$('#aiSettings').addEventListener('pointermove',e=>e.stopPropagation());
+for(const [a,b] of [['aiSettings','matchScores'],['matchScores','aiSettings']])$('#'+a).addEventListener('toggle',()=>{if(matchMedia('(max-width:700px)').matches&&$('#'+a).open)$('#'+b).open=false});
+/* ===== UI ===== */
+let mode,board,turn,over,busy,els,gid=0,paused=false,pauseVersion=0,roundCounted=false;
+const emptyScore=()=>({red:0,black:0,draw:0});
+const scores={ai:emptyScore(),aiai:emptyScore()};
+const scoreKey='connect4-match-scores-v1';
+try{
+ const saved=JSON.parse(sessionStorage.getItem(scoreKey)||'null');
+ for(const m of ['ai','aiai'])if(saved&&saved[m]&&['red','black','draw'].every(k=>Number.isSafeInteger(saved[m][k])&&saved[m][k]>=0))scores[m]=saved[m];
+}catch(e){}
+function saveScores(){try{sessionStorage.setItem(scoreKey,JSON.stringify(scores))}catch(e){}}
+function signed(n){return n>0?'+'+n:String(n)}
+function renderScores(){
+ const s=scores[mode];if(!s)return;
+ $('#scoreMode').textContent=mode==='ai'?'Player vs AI · You are red':'AI vs AI';
+ $('#redWins').textContent=s.red;$('#redLosses').textContent=s.black;$('#redPoints').textContent=signed(s.red-s.black);
+ $('#blackWins').textContent=s.black;$('#blackLosses').textContent=s.red;$('#blackPoints').textContent=signed(s.black-s.red);
+ $('#drawCount').textContent=s.draw;$('#gameCount').textContent=s.red+s.black+s.draw;
+}
+function recordRound(w){
+ if(roundCounted)return;roundCounted=true;
+ const s=scores[mode];s[w===1?'red':w===2?'black':'draw']++;saveScores();renderScores();
+ const change=w===1?'Red +1 · Black −1':w===2?'Red −1 · Black +1':'Red 0 · Black 0';
+ $('#roundSummary').textContent=change+'\nTotal points: Red '+signed(s.red-s.black)+' · Black '+signed(s.black-s.red)+' · Draws '+s.draw;
+}
+$('#resetScores').onclick=()=>{scores[mode]=emptyScore();saveScores();renderScores();};
+if(matchMedia('(max-width:700px)').matches)$('#matchScores').open=false;
+$('#matchScores').addEventListener('pointermove',e=>e.stopPropagation());
+function isAITurn(){return mode==='aiai'||turn===2}
+function updatePauseButton(){const b=$('#pauseBtn');b.textContent=paused?'▶ Resume':'⏸ Pause';b.setAttribute('aria-pressed',String(paused));b.disabled=!!over}
+function togglePause(){
+ if(over)return;
+ paused=!paused;pauseVersion++;updatePauseButton();status();setGhost(-1);
+ if(paused){$('#searchState').textContent='Paused. Change settings, then resume.';return}
+ if(isAITurn()){$('#searchState').textContent=busy?'Finishing previous work; new settings will be used…':'Resuming with selected settings…';if(!busy)aiTurn(gid)}
+ else $('#searchState').textContent='Resumed. Your turn.';
+}
+$('#pauseBtn').onclick=togglePause;
+const names=()=>mode==='ai'?['You','AI']:['Red AI','Black AI'];
+function status(){const n=names();$('#dot').style.setProperty('--pc',turn===1?'#e63946':'#2b2d42');$('#dot').style.setProperty('--pd',turn===1?'#9d1220':'#0e0f1a');$('#status').textContent=over?'Game over':paused?'Paused':mode==='ai'?(turn===1?'Your turn':'AI is thinking…'):(turn===1?'Red AI is thinking…':'Black AI is thinking…')}
+function newGame(){board=Array.from({length:R},()=>Array(C).fill(0));els=Array.from({length:R},()=>Array(C));turn=1;over=busy=paused=roundCounted=false;gid++;pauseVersion++;updatePauseButton();renderScores();resetStats();$('#pieces').innerHTML='';$('#modal').classList.remove('on');status();setGhost(-1);if(mode==='aiai')aiTurn(gid,1000)}
+function setGhost(c){const g=$('#ghost');if(c<0||over||paused||busy||mode!=='ai'||turn!==1){g.style.visibility='hidden';return}g.className='p '+(turn===1?'r':'k');g.style.left=`calc(var(--s)*${c+.08})`;g.style.visibility='visible'}
+function drop(r,c,p){const s=$('#board').offsetWidth/C,e=document.createElement('div');e.className='p '+(p===1?'r':'k');e.style.left=`calc(var(--s)*${c+.08})`;e.style.top=`calc(var(--s)*${r+.08})`;$('#pieces').append(e);els[r][c]=e;const d=s*(r+1.4);
+ return e.animate([{transform:`translateY(${-d}px)`,easing:'cubic-bezier(.5,0,1,.6)'},{transform:'translateY(0)',offset:.6},{transform:'translateY(-12px)',offset:.76,easing:'ease-in'},{transform:'translateY(0)',offset:.89},{transform:'translateY(-3px)',offset:.95},{transform:'translateY(0)'}],{duration:340+r*85}).finished}
+async function play(c){if(over||paused||busy)return;const r=low(board,c);if(r<0)return;const id=gid;busy=true;setGhost(-1);board[r][c]=turn;await drop(r,c,turn);if(id!==gid)return;
+ const w=winAt(board,r,c,turn);if(w){over=true;w.forEach(([y,x])=>els[y][x].classList.add('win'));return end(turn)}
+ if(board[0].every(v=>v)){over=true;return end(0)}
+ turn=3-turn;status();busy=false;
+ if(!paused&&isAITurn())aiTurn(id)}
+async function aiTurn(id,delay=300){
+ if(id!==gid||over||paused||busy||!isAITurn())return;
+ busy=true;const version=pauseVersion;
+ await new Promise(r=>setTimeout(r,delay));
+ if(id!==gid)return;
+ // If pause was pressed, never commit a result from the previous search.
+ function obsolete(){return paused||version!==pauseVersion}
+ function release(){busy=false;if(!paused&&!over&&isAITurn())aiTurn(id)}
+ if(obsolete()){release();return}
+ $('#searchState').textContent='Searching with selected settings…';
+ let result;
+ try{result=await aiMove(board,turn)}catch(e){
+  if(id!==gid)return;
+  if(obsolete()){release();return}
+  busy=false;$('#status').textContent='AI not responding. Press Restart';$('#searchState').textContent='Search failed. Check the Python server.';return;
+ }
+ if(id!==gid)return;
+ if(obsolete()){release();return}
+ showStats(result);busy=false;play(result.col)
+}
+function end(w){busy=false;updatePauseButton();status();recordRound(w);const n=names();$('#msg').textContent=w?(mode==='ai'?(w===1?'You win! 🎉':'AI wins'):n[w-1]+' wins! 🎉'):'It’s a draw!';const id=gid;setTimeout(()=>{if(id===gid&&over)$('#modal').classList.add('on')},1000)}
+function start(m){mode=m;$('#home').classList.add('leaving');setTimeout(()=>{$('#home').style.display='none';$('#game').style.display='flex';newGame();$('#scene').animate([{transform:'translateY(-90vh) rotate(-10deg)',opacity:0},{transform:'none',opacity:1}],{duration:900,easing:'cubic-bezier(.2,1.15,.4,1)'})},900)}
+function toMenu(){gid++;$('#modal').classList.remove('on');$('#game').style.display='none';$('#home').style.display='flex';$('#home').classList.remove('leaving')}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>start(b.dataset.m));
+$('#again').onclick=$('#playAgain').onclick=()=>newGame();
+$('#menuBtn').onclick=$('#toMenu').onclick=toMenu;
+$('#cols').addEventListener('click',e=>e.target.dataset.c!==undefined&&mode==='ai'&&turn===1&&play(+e.target.dataset.c));
+$('#cols').addEventListener('pointerover',e=>e.target.dataset.c!==undefined&&setGhost(+e.target.dataset.c));
+$('#cols').addEventListener('pointerleave',()=>setGhost(-1));
+$('#game').addEventListener('pointermove',e=>{const b=$('#board'),x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;b.style.setProperty('--ry',x*18+'deg');b.style.setProperty('--rx',10-y*10+'deg')});
+</script></body></html>
